@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.agomuseum.nginxlens"
-version = "0.7.24"
+version = "0.7.26"
 
 java {
     toolchain {

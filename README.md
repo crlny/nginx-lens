@@ -17,7 +17,8 @@ Nginx Lens associates `.conf` files with its Nginx language support while keepin
 ## Features
 
 - Syntax highlighting for Nginx directives, contexts, variables, strings, comments, numbers, regexes, braces, and semicolons.
-- Diagnostics for common configuration mistakes, with messages marked as coming from `Nginx Lens`.
+- Diagnostics for common configuration mistakes, including `proxy_pass` URLs, `root` / `alias` misuse, SSL certificate pairs, upstream references, and missing semicolons.
+- Quick Fix support for adding a missing semicolon.
 - Completion for directives, variables, MIME types, and common argument values.
 - Hover documentation for known directives and built-in variables.
 - Formatting through the IDE formatter and the Nginx Lens context menu.
@@ -47,6 +48,10 @@ Available sections:
 - Formatting and completion
   - Indent size
   - Use tabs for formatting
+  - Opening brace placement
+  - Blank line compression
+  - Comment formatting mode
+  - Consecutive `location` / `server` / `upstream` block sorting
   - Complete common argument values
 - Language
   - Plugin, diagnostics, and documentation language
@@ -103,6 +108,7 @@ Valid examples:
 Invalid examples:
 
 - `invalid-argument-count.conf`
+- `invalid-advanced-inspections.conf`
 - `invalid-block-shape.conf`
 - `invalid-context-and-args.conf`
 - `invalid-context-misuse.conf`

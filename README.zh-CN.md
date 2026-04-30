@@ -17,7 +17,8 @@ Nginx Lens 是一个面向 JetBrains IDE 的 Nginx 配置文件编辑插件，�
 ## 主要功能
 
 - Nginx 配置语法高亮，包括指令、上下文、变量、字符串、注释、数字、正则、括号和分号。
-- 常见配置问题检查，错误提示会标注来源为 `Nginx Lens`。
+- 常见配置问题检查，包括 `proxy_pass` URL、`root` / `alias` 误用、SSL 证书成对配置、upstream 引用和缺少分号。
+- 缺少分号时支持 Quick Fix 一键添加。
 - 指令、变量、MIME 类型和常用参数值补全。
 - 指令和内置变量悬浮文档。
 - 支持 IDE 原生格式化能力，也可以通过右键菜单执行格式化。
@@ -47,6 +48,10 @@ Settings | Editor | Nginx Lens
 - 格式化与补全
   - 缩进大小
   - 格式化时使用 Tab
+  - 左花括号位置
+  - 多个空行压缩
+  - 注释格式化策略
+  - 连续 `location` / `server` / `upstream` 块排序
   - 补全常用参数值
 - 语言
   - 插件设置语言 + 错误提示语言（文档语言）
@@ -103,6 +108,7 @@ sample-conf/
 异常示例：
 
 - `invalid-argument-count.conf`
+- `invalid-advanced-inspections.conf`
 - `invalid-block-shape.conf`
 - `invalid-context-and-args.conf`
 - `invalid-context-misuse.conf`
