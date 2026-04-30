@@ -18,6 +18,7 @@ Nginx Lens associates `.conf` files with its Nginx language support while keepin
 
 - Syntax highlighting for Nginx directives, contexts, variables, strings, comments, numbers, regexes, braces, and semicolons.
 - Diagnostics for common configuration mistakes, including `proxy_pass` URLs, `root` / `alias` misuse, SSL certificate pairs, upstream references, and missing semicolons.
+- Official NGINX directive index coverage for completion and hover documentation.
 - Quick Fix support for adding a missing semicolon.
 - Completion for directives, variables, MIME types, and common argument values.
 - Hover documentation for known directives and built-in variables.
@@ -40,6 +41,7 @@ Available sections:
   - Enable syntax inspections
   - Rule level
   - Ignored inspection rules
+  - Default config context for full files or included snippets
 - `nginx -t` validation
   - Nginx executable
   - Main config path
@@ -58,6 +60,8 @@ Available sections:
   - Options: Auto, English, Chinese
 
 `Auto` follows the IDE language where possible. Choosing `English` or `Chinese` applies that language to settings, context menu actions, diagnostics, and documentation.
+
+The default config context can be left as `Auto`. In auto mode, `nginx.conf` is treated as a full config file, while common snippet paths such as `conf.d`, `sites-enabled`, `sites-available`, and `default.conf` are treated as HTTP-level includes.
 
 ## Context Menu
 
