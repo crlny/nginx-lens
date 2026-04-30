@@ -21,6 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -59,7 +61,7 @@ public final class NginxAnnotator implements Annotator {
         }
 
         Map<String, NginxStatement> upstreams = new HashMap<>();
-        Set<String> referencedUpstreams = new HashSet<>();
+        Map<String, NginxStatement> referencedUpstreams = new LinkedHashMap<>();
         Set<String> serverNames = new HashSet<>();
         Set<String> listenPorts = new HashSet<>();
 
@@ -77,10 +79,17 @@ public final class NginxAnnotator implements Annotator {
         }
 
         for (Map.Entry<String, NginxStatement> entry : upstreams.entrySet()) {
-            if (!referencedUpstreams.contains(entry.getKey()) && !ignored.contains("unused-upstream")) {
+            if (!referencedUpstreams.containsKey(entry.getKey()) && !ignored.contains("unused-upstream")) {
                 holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.unusedUpstream", entry.getKey())).range(entry.getValue().nameRange).create();
             }
         }
+        for (Map.Entry<String, NginxStatement> entry : referencedUpstreams.entrySet()) {
+            if (!upstreams.containsKey(entry.getKey()) && !ignored.contains("unknown-upstream")) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.unknownUpstreamReference", entry.getKey())).range(entry.getValue().range).create();
+            }
+        }
+        validateSslCertificatePairs(holder, ignored, parsed.statements);
+        validateRootAliasPairs(holder, ignored, parsed.statements);
     }
 
     private void validateStatement(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, NginxDirective directive) {
@@ -91,7 +100,10 @@ public final class NginxAnnotator implements Annotator {
             holder.newAnnotation(HighlightSeverity.ERROR, message).range(statement.nameRange).create();
         }
         if (!directive.block() && !statement.terminated && !ignored.contains("semicolon")) {
-            holder.newAnnotation(HighlightSeverity.ERROR, diagnostic("inspection.missingSemicolon")).range(statement.range).create();
+            holder.newAnnotation(HighlightSeverity.ERROR, diagnostic("inspection.missingSemicolon"))
+                .range(statement.range)
+                .withFix(new AddSemicolonQuickFix(statement.range.getEndOffset()))
+                .create();
         }
         if (!directive.acceptsArgCount(statement.arguments.size()) && !ignored.contains("argument-count")) {
             holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.argumentCount", statement.name)).range(statement.nameRange).create();
@@ -116,7 +128,7 @@ public final class NginxAnnotator implements Annotator {
         }
     }
 
-    private void collectDiagnostics(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, Map<String, NginxStatement> upstreams, Set<String> referencedUpstreams, Set<String> serverNames, Set<String> listenPorts) {
+    private void collectDiagnostics(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, Map<String, NginxStatement> upstreams, Map<String, NginxStatement> referencedUpstreams, Set<String> serverNames, Set<String> listenPorts) {
         if (statement.name.equals("upstream") && !statement.arguments.isEmpty()) {
             upstreams.put(statement.arguments.get(0), statement);
             if (statement.children.stream().noneMatch(child -> child.name.equals("server")) && !ignored.contains("empty-upstream")) {
@@ -124,11 +136,13 @@ public final class NginxAnnotator implements Annotator {
             }
         }
         if (statement.name.equals("proxy_pass") && !statement.arguments.isEmpty()) {
-            String target = statement.arguments.get(0).replace("http://", "").replace("https://", "");
-            int slash = target.indexOf('/');
-            if (slash >= 0) target = target.substring(0, slash);
-            if (!target.contains(".") && !target.contains(":") && !target.startsWith("$")) {
-                referencedUpstreams.add(target);
+            String argument = stripQuotes(statement.arguments.get(0));
+            if (!isValidProxyPassUrl(argument) && !ignored.contains("proxy-pass-url")) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.invalidProxyPassUrl")).range(statement.range).create();
+            }
+            String target = proxyPassHost(argument);
+            if (isLikelyUpstreamName(target)) {
+                referencedUpstreams.putIfAbsent(target, statement);
             }
         }
         if (statement.name.equals("server_name")) {
@@ -153,6 +167,71 @@ public final class NginxAnnotator implements Annotator {
         if (statement.name.equals("autoindex") && statement.arguments.contains("on") && !ignored.contains("autoindex")) {
             holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.autoindex")).range(statement.range).create();
         }
+        if (statement.name.equals("alias") && !statement.arguments.isEmpty() && !ignored.contains("alias-slash")) {
+            NginxStatement location = nearestContext(statement, "location");
+            if (location != null && !location.arguments.isEmpty() && location.arguments.get(0).endsWith("/") && !stripQuotes(statement.arguments.get(0)).endsWith("/")) {
+                holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.aliasSlashMismatch")).range(statement.range).create();
+            }
+        }
+        if (statement.name.equals("root") && !statement.arguments.isEmpty() && !ignored.contains("root-alias")) {
+            NginxStatement location = nearestContext(statement, "location");
+            if (location != null && !location.arguments.isEmpty() && rootRepeatsLocationPrefix(statement.arguments.get(0), location.arguments.get(0))) {
+                holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.rootLooksLikeAlias")).range(statement.range).create();
+            }
+        }
+    }
+
+    private void validateSslCertificatePairs(AnnotationHolder holder, Set<String> ignored, List<NginxStatement> statements) {
+        if (ignored.contains("ssl-certificate-pair")) {
+            return;
+        }
+        Map<NginxStatement, NginxStatement> certs = new HashMap<>();
+        Map<NginxStatement, NginxStatement> keys = new HashMap<>();
+        for (NginxStatement statement : statements) {
+            NginxStatement scope = nearestSslScope(statement);
+            if (statement.name.equals("ssl_certificate")) {
+                certs.put(scope, statement);
+            }
+            if (statement.name.equals("ssl_certificate_key")) {
+                keys.put(scope, statement);
+            }
+        }
+        for (Map.Entry<NginxStatement, NginxStatement> entry : certs.entrySet()) {
+            if (!keys.containsKey(entry.getKey())) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.sslCertificatePair")).range(entry.getValue().range).create();
+            }
+        }
+        for (Map.Entry<NginxStatement, NginxStatement> entry : keys.entrySet()) {
+            if (!certs.containsKey(entry.getKey())) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.sslCertificatePair")).range(entry.getValue().range).create();
+            }
+        }
+    }
+
+    private void validateRootAliasPairs(AnnotationHolder holder, Set<String> ignored, List<NginxStatement> statements) {
+        if (ignored.contains("root-alias-conflict")) {
+            return;
+        }
+        Map<NginxStatement, NginxStatement> roots = new HashMap<>();
+        Map<NginxStatement, NginxStatement> aliases = new HashMap<>();
+        for (NginxStatement statement : statements) {
+            NginxStatement location = nearestContext(statement, "location");
+            if (location == null) {
+                continue;
+            }
+            if (statement.name.equals("root")) {
+                roots.put(location, statement);
+            }
+            if (statement.name.equals("alias")) {
+                aliases.put(location, statement);
+            }
+        }
+        for (Map.Entry<NginxStatement, NginxStatement> entry : roots.entrySet()) {
+            if (aliases.containsKey(entry.getKey())) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.rootAliasConflict")).range(entry.getValue().range).create();
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.rootAliasConflict")).range(aliases.get(entry.getKey()).range).create();
+            }
+        }
     }
 
     private String diagnostic(String messageKey, Object... params) {
@@ -175,6 +254,65 @@ public final class NginxAnnotator implements Annotator {
 
     private boolean hasWildcard(String text) {
         return text.contains("*") || text.contains("?") || text.contains("$");
+    }
+
+    private boolean isValidProxyPassUrl(String value) {
+        if (value.startsWith("$")) {
+            return true;
+        }
+        return value.matches("https?://[^\\s/;{}]+(?:/[^\\s;{}]*)?");
+    }
+
+    private String proxyPassHost(String value) {
+        if (!value.startsWith("http://") && !value.startsWith("https://")) {
+            return "";
+        }
+        String target = value.replaceFirst("^https?://", "");
+        int slash = target.indexOf('/');
+        if (slash >= 0) {
+            target = target.substring(0, slash);
+        }
+        return target;
+    }
+
+    private boolean isLikelyUpstreamName(String target) {
+        return !target.isBlank()
+            && !target.contains(".")
+            && !target.contains(":")
+            && !target.startsWith("$")
+            && target.matches("[A-Za-z_][A-Za-z0-9_-]*");
+    }
+
+    private NginxStatement nearestContext(NginxStatement statement, String name) {
+        NginxStatement current = statement.parent;
+        while (current != null) {
+            if (current.name.equals(name)) {
+                return current;
+            }
+            current = current.parent;
+        }
+        return null;
+    }
+
+    private NginxStatement nearestSslScope(NginxStatement statement) {
+        NginxStatement current = statement;
+        while (current != null) {
+            if (current.name.equals("server") || current.name.equals("http")) {
+                return current;
+            }
+            current = current.parent;
+        }
+        return statement.parent;
+    }
+
+    private boolean rootRepeatsLocationPrefix(String root, String location) {
+        String normalizedRoot = stripQuotes(root).replace('\\', '/');
+        String normalizedLocation = stripQuotes(location);
+        if (!normalizedLocation.startsWith("/") || normalizedLocation.equals("/") || normalizedLocation.contains("*") || normalizedLocation.startsWith("~")) {
+            return false;
+        }
+        String locationTail = normalizedLocation.replaceAll("^/+", "").replaceAll("/+$", "");
+        return !locationTail.isBlank() && normalizedRoot.replaceAll("/+$", "").endsWith("/" + locationTail);
     }
 
     private String stripQuotes(String text) {

@@ -27,6 +27,10 @@ public final class NginxSettingsConfigurable implements Configurable {
     private JBTextField validationTimeoutSeconds;
     private JBTextField indentSize;
     private JBCheckBox useTabs;
+    private JBCheckBox braceOnNewLine;
+    private JBCheckBox compressBlankLines;
+    private JComboBox<String> commentFormatMode;
+    private JBCheckBox sortNamedBlocks;
     private JBCheckBox completeCommonValues;
     private JComboBox<String> documentationLanguage;
     private static final String RULE_WEAK_WARNING = "Weak warning";
@@ -35,6 +39,9 @@ public final class NginxSettingsConfigurable implements Configurable {
     private static final String DOC_AUTO = "auto";
     private static final String DOC_ENGLISH = "English";
     private static final String DOC_CHINESE = "Chinese";
+    private static final String COMMENT_OWN_LINE = "Own line";
+    private static final String COMMENT_KEEP_INLINE = "Keep inline";
+    private static final String COMMENT_REMOVE = "Remove";
 
     @Override
     public @Nls(capitalization = Nls.Capitalization.Title) String getDisplayName() {
@@ -57,6 +64,14 @@ public final class NginxSettingsConfigurable implements Configurable {
         validationTimeoutSeconds = new JBTextField();
         indentSize = new JBTextField();
         useTabs = new JBCheckBox(NginxBundle.message("settings.useTabs"));
+        braceOnNewLine = new JBCheckBox(NginxBundle.message("settings.braceOnNewLine"));
+        compressBlankLines = new JBCheckBox(NginxBundle.message("settings.compressBlankLines"));
+        commentFormatMode = new JComboBox<>(new String[]{
+            NginxBundle.message("settings.commentOwnLine"),
+            NginxBundle.message("settings.commentKeepInline"),
+            NginxBundle.message("settings.commentRemove")
+        });
+        sortNamedBlocks = new JBCheckBox(NginxBundle.message("settings.sortNamedBlocks"));
         completeCommonValues = new JBCheckBox(NginxBundle.message("settings.completeCommonValues"));
         documentationLanguage = new JComboBox<>(new String[]{
             NginxBundle.message("settings.auto"),
@@ -79,6 +94,10 @@ public final class NginxSettingsConfigurable implements Configurable {
         addSection(row++, NginxBundle.message("settings.section.formatting"));
         add(row++, NginxBundle.message("settings.indentSize"), indentSize);
         addFull(row++, useTabs);
+        addFull(row++, braceOnNewLine);
+        addFull(row++, compressBlankLines);
+        add(row++, NginxBundle.message("settings.commentFormatMode"), commentFormatMode);
+        addFull(row++, sortNamedBlocks);
         addFull(row++, completeCommonValues);
 
         addSection(row++, NginxBundle.message("settings.section.documentation"));
@@ -99,6 +118,10 @@ public final class NginxSettingsConfigurable implements Configurable {
             || state.validationTimeoutSeconds != parsePositiveInt(validationTimeoutSeconds, 15)
             || state.indentSize != parseIndent()
             || state.useTabs != useTabs.isSelected()
+            || state.braceOnNewLine != braceOnNewLine.isSelected()
+            || state.compressBlankLines != compressBlankLines.isSelected()
+            || !state.commentFormatMode.equals(toStoredCommentMode(selected(commentFormatMode)))
+            || state.sortNamedBlocks != sortNamedBlocks.isSelected()
             || state.completeCommonValues != completeCommonValues.isSelected()
             || !state.documentationLanguage.equals(toStoredDocumentationLanguage(selected(documentationLanguage)));
     }
@@ -115,6 +138,10 @@ public final class NginxSettingsConfigurable implements Configurable {
         state.validationTimeoutSeconds = parsePositiveInt(validationTimeoutSeconds, 15);
         state.indentSize = parseIndent();
         state.useTabs = useTabs.isSelected();
+        state.braceOnNewLine = braceOnNewLine.isSelected();
+        state.compressBlankLines = compressBlankLines.isSelected();
+        state.commentFormatMode = toStoredCommentMode(selected(commentFormatMode));
+        state.sortNamedBlocks = sortNamedBlocks.isSelected();
         state.completeCommonValues = completeCommonValues.isSelected();
         state.documentationLanguage = toStoredDocumentationLanguage(selected(documentationLanguage));
     }
@@ -131,6 +158,10 @@ public final class NginxSettingsConfigurable implements Configurable {
         validationTimeoutSeconds.setText(Integer.toString(state.validationTimeoutSeconds));
         indentSize.setText(Integer.toString(state.indentSize));
         useTabs.setSelected(state.useTabs);
+        braceOnNewLine.setSelected(state.braceOnNewLine);
+        compressBlankLines.setSelected(state.compressBlankLines);
+        commentFormatMode.setSelectedItem(toDisplayCommentMode(state.commentFormatMode));
+        sortNamedBlocks.setSelected(state.sortNamedBlocks);
         completeCommonValues.setSelected(state.completeCommonValues);
         documentationLanguage.setSelectedItem(toDisplayDocumentationLanguage(state.documentationLanguage));
     }
@@ -222,6 +253,27 @@ public final class NginxSettingsConfigurable implements Configurable {
             case DOC_ENGLISH -> NginxBundle.message("settings.english");
             case DOC_CHINESE -> NginxBundle.message("settings.chinese");
             default -> value;
+        };
+    }
+
+    private String toStoredCommentMode(String value) {
+        if (value.equals(COMMENT_OWN_LINE) || value.equals(NginxBundle.message("settings.commentOwnLine")) || value.equals("注释独占一行")) {
+            return COMMENT_OWN_LINE;
+        }
+        if (value.equals(COMMENT_KEEP_INLINE) || value.equals(NginxBundle.message("settings.commentKeepInline")) || value.equals("保留行尾注释")) {
+            return COMMENT_KEEP_INLINE;
+        }
+        if (value.equals(COMMENT_REMOVE) || value.equals(NginxBundle.message("settings.commentRemove")) || value.equals("移除注释")) {
+            return COMMENT_REMOVE;
+        }
+        return value;
+    }
+
+    private String toDisplayCommentMode(String value) {
+        return switch (toStoredCommentMode(value)) {
+            case COMMENT_KEEP_INLINE -> NginxBundle.message("settings.commentKeepInline");
+            case COMMENT_REMOVE -> NginxBundle.message("settings.commentRemove");
+            default -> NginxBundle.message("settings.commentOwnLine");
         };
     }
 }

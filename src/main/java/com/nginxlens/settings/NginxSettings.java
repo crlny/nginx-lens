@@ -37,6 +37,10 @@ public final class NginxSettings implements PersistentStateComponent<NginxSettin
         public int validationTimeoutSeconds = 15;
         public int indentSize = 4;
         public boolean useTabs = false;
+        public boolean braceOnNewLine = false;
+        public boolean compressBlankLines = true;
+        public String commentFormatMode = "Own line";
+        public boolean sortNamedBlocks = false;
         public boolean completeCommonValues = true;
         public String documentationLanguage = "auto";
     }
