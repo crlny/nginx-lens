@@ -21,6 +21,7 @@ public final class NginxSettingsConfigurable implements Configurable {
     private JBCheckBox syntaxInspectionEnabled;
     private JComboBox<String> ruleLevel;
     private JBTextField ignoredRules;
+    private JComboBox<String> defaultContext;
     private JBTextField nginxExecutable;
     private JBTextField mainConfigPath;
     private JBTextField configRoot;
@@ -42,6 +43,12 @@ public final class NginxSettingsConfigurable implements Configurable {
     private static final String COMMENT_OWN_LINE = "Own line";
     private static final String COMMENT_KEEP_INLINE = "Keep inline";
     private static final String COMMENT_REMOVE = "Remove";
+    private static final String CONTEXT_AUTO = "auto";
+    private static final String CONTEXT_MAIN = "main";
+    private static final String CONTEXT_HTTP = "http";
+    private static final String CONTEXT_SERVER = "server";
+    private static final String CONTEXT_LOCATION = "location";
+    private static final String CONTEXT_STREAM = "stream";
 
     @Override
     public @Nls(capitalization = Nls.Capitalization.Title) String getDisplayName() {
@@ -58,6 +65,14 @@ public final class NginxSettingsConfigurable implements Configurable {
             NginxBundle.message("settings.error")
         });
         ignoredRules = new JBTextField();
+        defaultContext = new JComboBox<>(new String[]{
+            NginxBundle.message("settings.auto"),
+            "main",
+            "http",
+            "server",
+            "location",
+            "stream"
+        });
         nginxExecutable = new JBTextField();
         mainConfigPath = new JBTextField();
         configRoot = new JBTextField();
@@ -84,6 +99,7 @@ public final class NginxSettingsConfigurable implements Configurable {
         addFull(row++, syntaxInspectionEnabled);
         add(row++, NginxBundle.message("settings.ruleLevel"), ruleLevel);
         add(row++, NginxBundle.message("settings.ignoredInspectionRules"), ignoredRules);
+        add(row++, NginxBundle.message("settings.defaultContext"), defaultContext);
 
         addSection(row++, NginxBundle.message("settings.section.validation"));
         add(row++, NginxBundle.message("settings.nginxExecutable"), nginxExecutable);
@@ -112,6 +128,7 @@ public final class NginxSettingsConfigurable implements Configurable {
         return state.syntaxInspectionEnabled != syntaxInspectionEnabled.isSelected()
             || !state.ruleLevel.equals(toStoredRuleLevel(selected(ruleLevel)))
             || !state.ignoredRules.equals(ignoredRules.getText())
+            || !state.defaultContext.equals(toStoredDefaultContext(selected(defaultContext)))
             || !state.nginxExecutable.equals(nginxExecutable.getText())
             || !state.mainConfigPath.equals(mainConfigPath.getText())
             || !state.configRoot.equals(configRoot.getText())
@@ -132,6 +149,7 @@ public final class NginxSettingsConfigurable implements Configurable {
         state.syntaxInspectionEnabled = syntaxInspectionEnabled.isSelected();
         state.ruleLevel = toStoredRuleLevel(selected(ruleLevel));
         state.ignoredRules = ignoredRules.getText();
+        state.defaultContext = toStoredDefaultContext(selected(defaultContext));
         state.nginxExecutable = nginxExecutable.getText();
         state.mainConfigPath = mainConfigPath.getText();
         state.configRoot = configRoot.getText();
@@ -152,6 +170,7 @@ public final class NginxSettingsConfigurable implements Configurable {
         syntaxInspectionEnabled.setSelected(state.syntaxInspectionEnabled);
         ruleLevel.setSelectedItem(toDisplayRuleLevel(state.ruleLevel));
         ignoredRules.setText(state.ignoredRules);
+        defaultContext.setSelectedItem(toDisplayDefaultContext(state.defaultContext));
         nginxExecutable.setText(state.nginxExecutable);
         mainConfigPath.setText(state.mainConfigPath);
         configRoot.setText(state.configRoot);
@@ -274,6 +293,27 @@ public final class NginxSettingsConfigurable implements Configurable {
             case COMMENT_KEEP_INLINE -> NginxBundle.message("settings.commentKeepInline");
             case COMMENT_REMOVE -> NginxBundle.message("settings.commentRemove");
             default -> NginxBundle.message("settings.commentOwnLine");
+        };
+    }
+
+    private String toStoredDefaultContext(String value) {
+        if (value.equals(NginxBundle.message("settings.auto")) || value.equals("Auto") || value.equals("自动")) {
+            return CONTEXT_AUTO;
+        }
+        return switch (value) {
+            case CONTEXT_MAIN, CONTEXT_HTTP, CONTEXT_SERVER, CONTEXT_LOCATION, CONTEXT_STREAM -> value;
+            default -> CONTEXT_AUTO;
+        };
+    }
+
+    private String toDisplayDefaultContext(String value) {
+        return switch (toStoredDefaultContext(value)) {
+            case CONTEXT_MAIN -> CONTEXT_MAIN;
+            case CONTEXT_HTTP -> CONTEXT_HTTP;
+            case CONTEXT_SERVER -> CONTEXT_SERVER;
+            case CONTEXT_LOCATION -> CONTEXT_LOCATION;
+            case CONTEXT_STREAM -> CONTEXT_STREAM;
+            default -> NginxBundle.message("settings.auto");
         };
     }
 }

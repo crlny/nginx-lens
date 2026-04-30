@@ -14,7 +14,11 @@ public final class NginxConfigParser {
     }
 
     public static NginxParseResult parse(CharSequence text) {
-        NginxParseResult result = new NginxParseResult();
+        return parse(text, "main");
+    }
+
+    public static NginxParseResult parse(CharSequence text, String rootContext) {
+        NginxParseResult result = new NginxParseResult(rootContext == null || rootContext.isBlank() ? "main" : rootContext);
         Deque<NginxStatement> stack = new ArrayDeque<>();
         stack.push(result.root);
         NginxStatement current = null;

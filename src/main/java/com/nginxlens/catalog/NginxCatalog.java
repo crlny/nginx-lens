@@ -75,6 +75,8 @@ public final class NginxCatalog {
         add("ssl_ciphers", "http,server", 1, -1, "ssl_ciphers ciphers;", "HIGH:!aNULL:!MD5", "Configures enabled cipher suites.", false);
         add("server", "upstream", 1, -1, "server address [parameters];", "-", "Defines an upstream server.", false);
 
+        addOfficialDirectives();
+
         VARIABLE_DOCS.put("$host", "Host name from the request line or Host header.");
         VARIABLE_DOCS.put("$uri", "Current normalized URI.");
         VARIABLE_DOCS.put("$request_uri", "Original full request URI with arguments.");
@@ -164,6 +166,22 @@ public final class NginxCatalog {
         return directive.description();
     }
 
+    public static String directiveModule(NginxDirective directive) {
+        if (!directive.relaxed()) {
+            return "";
+        }
+        String description = directive.description();
+        String prefix = "Official NGINX directive";
+        if (description.startsWith(prefix)) {
+            String module = description.substring(prefix.length()).trim();
+            if (module.startsWith("from ")) {
+                module = module.substring("from ".length());
+            }
+            return module.replace(".", "");
+        }
+        return "";
+    }
+
     private static void add(String name, String contexts, int minArgs, int maxArgs, String syntax, String defaultValue, String description, boolean block) {
         DIRECTIVES.put(name + (name.equals("server") && contexts.equals("upstream") ? "#upstream" : ""), new NginxDirective(
             name,
@@ -183,5 +201,33 @@ public final class NginxCatalog {
 
     private static void addZh(String name, String description) {
         DIRECTIVE_DOCS_ZH.put(name, description);
+    }
+
+    private static void addOfficialDirectives() {
+        for (NginxOfficialDirectiveIndex.Entry entry : NginxOfficialDirectiveIndex.ENTRIES) {
+            if (DIRECTIVES.containsKey(entry.name())) {
+                continue;
+            }
+            String modules = entry.modules();
+            String description = modules.equals("NGINX official directive")
+                ? "Official NGINX directive."
+                : "Official NGINX directive from " + modules + ".";
+            DIRECTIVES.put(entry.name(), new NginxDirective(
+                entry.name(),
+                Set.of("any"),
+                0,
+                -1,
+                entry.name() + " ...;",
+                "-",
+                description,
+                entry.url(),
+                false,
+                true
+            ));
+            String zh = modules.equals("NGINX official directive")
+                ? "NGINX 官方指令。"
+                : "NGINX 官方指令，来源模块：" + modules + "。";
+            addZh(entry.name(), zh);
+        }
     }
 }

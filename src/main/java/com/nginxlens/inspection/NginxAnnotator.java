@@ -4,6 +4,7 @@ import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.Annotator;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.nginxlens.NginxBundle;
@@ -34,7 +35,8 @@ public final class NginxAnnotator implements Annotator {
             return;
         }
 
-        NginxParseResult parsed = NginxConfigParser.parse(file.getText());
+        NginxSettings.StateData state = NginxSettings.getInstance().getState();
+        NginxParseResult parsed = NginxConfigParser.parse(file.getText(), effectiveRootContext(file, state));
         for (NginxStatement statement : parsed.statements) {
             TextAttributesKey key = NginxCatalog.isContext(statement.name)
                 ? NginxSyntaxHighlighter.CONTEXT
@@ -44,7 +46,7 @@ public final class NginxAnnotator implements Annotator {
             }
         }
 
-        if (!NginxSettings.getInstance().getState().syntaxInspectionEnabled) {
+        if (!state.syntaxInspectionEnabled) {
             return;
         }
 
@@ -93,6 +95,9 @@ public final class NginxAnnotator implements Annotator {
     }
 
     private void validateStatement(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, NginxDirective directive) {
+        if (directive.relaxed()) {
+            return;
+        }
         if (directive.block() != statement.block && !ignored.contains("block-shape")) {
             String message = directive.block()
                 ? diagnostic("inspection.requiresBlock", statement.name)
@@ -238,6 +243,26 @@ public final class NginxAnnotator implements Annotator {
         return NginxBundle.message("inspection.sourcePrefix", NginxBundle.message(messageKey, params));
     }
 
+    private String effectiveRootContext(PsiFile file, NginxSettings.StateData state) {
+        if (!state.defaultContext.equals("auto")) {
+            return state.defaultContext;
+        }
+        VirtualFile virtualFile = file.getVirtualFile();
+        String name = virtualFile == null ? file.getName() : virtualFile.getName();
+        String path = virtualFile == null ? name : virtualFile.getPath().replace('\\', '/');
+        if (name.equals("nginx.conf")) {
+            return "main";
+        }
+        if (name.equals("default.conf")
+            || path.contains("/conf.d/")
+            || path.contains("/sites-enabled/")
+            || path.contains("/sites-available/")
+            || path.contains("/vhost.d/")) {
+            return "http";
+        }
+        return "main";
+    }
+
     private Set<String> parseIgnoredRules() {
         Set<String> ignored = new HashSet<>();
         for (String rule : NginxSettings.getInstance().getState().ignoredRules.split(",")) {
@@ -305,6 +330,7 @@ public final class NginxAnnotator implements Annotator {
         if (statement != null) {
             return statement.parent;
         }
+        return null;
     }
 
     private boolean rootRepeatsLocationPrefix(String root, String location) {

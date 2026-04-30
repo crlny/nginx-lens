@@ -28,6 +28,7 @@ public final class NginxSettings implements PersistentStateComponent<NginxSettin
         public boolean syntaxInspectionEnabled = true;
         public String ruleLevel = "Warning";
         public String ignoredRules = "";
+        public String defaultContext = "auto";
         public String nginxExecutable = "nginx";
         public String mainConfigPath = "";
         public String configRoot = "";

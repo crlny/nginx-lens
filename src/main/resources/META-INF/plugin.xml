@@ -56,40 +56,46 @@
     </extensions>
 
     <actions>
-        <group id="NginxLens.Tools" text="Nginx Lens" popup="true">
+        <group id="NginxLens.Tools" text="Nginx Lens" icon="/icons/nginx-lens.svg" popup="true">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
             <action
                 id="NginxLens.ValidateWithNginx"
                 class="com.nginxlens.actions.NginxValidateAction"
+                icon="/icons/nginx-lens.svg"
                 text="Validate with nginx -t"
                 description="Run nginx -t for the current Nginx configuration"/>
             <action
                 id="NginxLens.FormatFile"
                 class="com.nginxlens.actions.NginxFormatAction"
+                icon="/icons/nginx-lens.svg"
                 text="Format Nginx File"
                 description="Format the current Nginx configuration file"/>
             <action
                 id="NginxLens.InsertServerBlock"
                 class="com.nginxlens.actions.NginxInsertServerBlockAction"
+                icon="/icons/nginx-lens.svg"
                 text="Insert server block"
                 description="Insert a common Nginx server block"/>
             <action
                 id="NginxLens.InsertLocationBlock"
                 class="com.nginxlens.actions.NginxInsertLocationBlockAction"
+                icon="/icons/nginx-lens.svg"
                 text="Insert location block"
                 description="Insert a common Nginx location block"/>
             <action
                 id="NginxLens.InsertUpstreamBlock"
                 class="com.nginxlens.actions.NginxInsertUpstreamBlockAction"
+                icon="/icons/nginx-lens.svg"
                 text="Insert upstream block"
                 description="Insert a common Nginx upstream block"/>
             <action
                 id="NginxLens.InsertProxyHeaders"
                 class="com.nginxlens.actions.NginxInsertProxyHeadersAction"
+                icon="/icons/nginx-lens.svg"
                 text="Insert proxy headers"
                 description="Insert common reverse proxy headers"/>
         </group>
-        <group id="NginxLens.EditorPopup" text="Nginx Lens" popup="true">
+        <group id="NginxLens.EditorPopup" text="Nginx Lens" icon="/icons/nginx-lens.svg" popup="true">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <reference ref="NginxLens.FormatFile"/>
             <reference ref="NginxLens.ValidateWithNginx"/>
