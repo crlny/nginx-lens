@@ -111,11 +111,11 @@ public final class NginxAnnotator implements Annotator {
         if (!directive.contexts().contains("any") && !directive.contexts().contains(statement.contextName()) && !ignored.contains("context")) {
             holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.invalidContext", statement.name, statement.contextName())).range(statement.nameRange).create();
         }
-        if (isBooleanDirective(statement.name) && !statement.arguments.isEmpty() && !Set.of("on", "off").contains(statement.arguments.get(0)) && !ignored.contains("argument-type")) {
+        if (isBooleanDirective(statement.name) && !statement.arguments.isEmpty() && !Set.of("on", "off").contains(statement.arguments.getFirst()) && !ignored.contains("argument-type")) {
             holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.booleanValue")).range(statement.range).create();
         }
-        if (statement.name.equals("include") && !statement.arguments.isEmpty() && !hasWildcard(statement.arguments.get(0)) && !ignored.contains("include-exists")) {
-            Path include = Path.of(stripQuotes(statement.arguments.get(0)));
+        if (statement.name.equals("include") && !statement.arguments.isEmpty() && !hasWildcard(statement.arguments.getFirst()) && !ignored.contains("include-exists")) {
+            Path include = Path.of(stripQuotes(statement.arguments.getFirst()));
             if (!include.isAbsolute()) {
                 String root = NginxSettings.getInstance().getState().configRoot;
                 if (!root.isBlank()) {
@@ -130,13 +130,13 @@ public final class NginxAnnotator implements Annotator {
 
     private void collectDiagnostics(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, Map<String, NginxStatement> upstreams, Map<String, NginxStatement> referencedUpstreams, Set<String> serverNames, Set<String> listenPorts) {
         if (statement.name.equals("upstream") && !statement.arguments.isEmpty()) {
-            upstreams.put(statement.arguments.get(0), statement);
+            upstreams.put(statement.arguments.getFirst(), statement);
             if (statement.children.stream().noneMatch(child -> child.name.equals("server")) && !ignored.contains("empty-upstream")) {
                 holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.emptyUpstream")).range(statement.nameRange).create();
             }
         }
         if (statement.name.equals("proxy_pass") && !statement.arguments.isEmpty()) {
-            String argument = stripQuotes(statement.arguments.get(0));
+            String argument = stripQuotes(statement.arguments.getFirst());
             if (!isValidProxyPassUrl(argument) && !ignored.contains("proxy-pass-url")) {
                 holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.invalidProxyPassUrl")).range(statement.range).create();
             }
@@ -153,7 +153,7 @@ public final class NginxAnnotator implements Annotator {
             }
         }
         if (statement.name.equals("listen") && !statement.arguments.isEmpty()) {
-            String port = statement.arguments.get(0);
+            String port = statement.arguments.getFirst();
             if (!listenPorts.add(port) && !ignored.contains("duplicate-listen")) {
                 holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.duplicateListen", port)).range(statement.range).create();
             }
@@ -168,14 +168,14 @@ public final class NginxAnnotator implements Annotator {
             holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.autoindex")).range(statement.range).create();
         }
         if (statement.name.equals("alias") && !statement.arguments.isEmpty() && !ignored.contains("alias-slash")) {
-            NginxStatement location = nearestContext(statement, "location");
-            if (location != null && !location.arguments.isEmpty() && location.arguments.get(0).endsWith("/") && !stripQuotes(statement.arguments.get(0)).endsWith("/")) {
+            NginxStatement location = nearestContext(statement);
+            if (location != null && !location.arguments.isEmpty() && location.arguments.getFirst().endsWith("/") && !stripQuotes(statement.arguments.getFirst()).endsWith("/")) {
                 holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.aliasSlashMismatch")).range(statement.range).create();
             }
         }
         if (statement.name.equals("root") && !statement.arguments.isEmpty() && !ignored.contains("root-alias")) {
-            NginxStatement location = nearestContext(statement, "location");
-            if (location != null && !location.arguments.isEmpty() && rootRepeatsLocationPrefix(statement.arguments.get(0), location.arguments.get(0))) {
+            NginxStatement location = nearestContext(statement);
+            if (location != null && !location.arguments.isEmpty() && rootRepeatsLocationPrefix(statement.arguments.getFirst(), location.arguments.getFirst())) {
                 holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.rootLooksLikeAlias")).range(statement.range).create();
             }
         }
@@ -215,7 +215,7 @@ public final class NginxAnnotator implements Annotator {
         Map<NginxStatement, NginxStatement> roots = new HashMap<>();
         Map<NginxStatement, NginxStatement> aliases = new HashMap<>();
         for (NginxStatement statement : statements) {
-            NginxStatement location = nearestContext(statement, "location");
+            NginxStatement location = nearestContext(statement);
             if (location == null) {
                 continue;
             }
@@ -283,10 +283,10 @@ public final class NginxAnnotator implements Annotator {
             && target.matches("[A-Za-z_][A-Za-z0-9_-]*");
     }
 
-    private NginxStatement nearestContext(NginxStatement statement, String name) {
+    private NginxStatement nearestContext(NginxStatement statement) {
         NginxStatement current = statement.parent;
         while (current != null) {
-            if (current.name.equals(name)) {
+            if (current.name.equals("location")) {
                 return current;
             }
             current = current.parent;
@@ -302,7 +302,9 @@ public final class NginxAnnotator implements Annotator {
             }
             current = current.parent;
         }
-        return statement.parent;
+        if (statement != null) {
+            return statement.parent;
+        }
     }
 
     private boolean rootRepeatsLocationPrefix(String root, String location) {

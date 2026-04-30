@@ -9,6 +9,7 @@ import com.intellij.psi.tree.IElementType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 public final class NginxFormatter {
     private NginxFormatter() {
@@ -40,7 +41,7 @@ public final class NginxFormatter {
                     flushLine(out, line, indent, indentUnit);
                 } else {
                     flushLine(out, line, indent, indentUnit);
-                    out.append(indentUnit.repeat(Math.max(0, indent))).append(token.trim()).append('\n');
+                    out.repeat(indentUnit, Math.max(0, indent)).append(token.trim()).append('\n');
                 }
                 lexer.advance();
                 continue;
@@ -48,14 +49,14 @@ public final class NginxFormatter {
             if (type == NginxTypes.RBRACE) {
                 flushLine(out, line, indent, indentUnit);
                 indent = Math.max(0, indent - 1);
-                out.append(indentUnit.repeat(indent)).append('}').append('\n');
+                out.repeat(indentUnit, indent).append('}').append('\n');
                 lexer.advance();
                 continue;
             }
             if (type == NginxTypes.LBRACE) {
                 if (settings.braceOnNewLine) {
                     flushLine(out, line, indent, indentUnit);
-                    out.append(indentUnit.repeat(Math.max(0, indent))).append('{').append('\n');
+                    out.repeat(indentUnit, Math.max(0, indent)).append('{').append('\n');
                 } else {
                     appendToken(line, "{");
                     flushLine(out, line, indent, indentUnit);
@@ -94,7 +95,7 @@ public final class NginxFormatter {
     private static void flushLine(StringBuilder out, StringBuilder line, int indent, String indentUnit) {
         String trimmed = line.toString().trim();
         if (!trimmed.isEmpty()) {
-            out.append(indentUnit.repeat(Math.max(0, indent))).append(trimmed).append('\n');
+            out.repeat(Objects.requireNonNull(indentUnit), Math.max(0, indent)).append(trimmed).append('\n');
             line.setLength(0);
         }
     }

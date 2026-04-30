@@ -26,14 +26,11 @@ public final class NginxSettings implements PersistentStateComponent<NginxSettin
 
     public static final class StateData {
         public boolean syntaxInspectionEnabled = true;
-        public boolean saveValidationEnabled = false;
         public String ruleLevel = "Warning";
         public String ignoredRules = "";
         public String nginxExecutable = "nginx";
         public String mainConfigPath = "";
         public String configRoot = "";
-        public String nginxVersion = "auto";
-        public String distributionMode = "Nginx";
         public int validationTimeoutSeconds = 15;
         public int indentSize = 4;
         public boolean useTabs = false;

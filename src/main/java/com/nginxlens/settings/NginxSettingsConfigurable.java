@@ -238,10 +238,10 @@ public final class NginxSettingsConfigurable implements Configurable {
         if (value.equals(DOC_AUTO) || value.equals("Auto") || value.equals("自动") || value.equals(NginxBundle.message("settings.auto"))) {
             return DOC_AUTO;
         }
-        if (value.equals(DOC_ENGLISH) || value.equals("English") || value.equals("英文") || value.equals(NginxBundle.message("settings.english"))) {
+        if (value.equals("English") || value.equals("英文") || value.equals(NginxBundle.message("settings.english"))) {
             return DOC_ENGLISH;
         }
-        if (value.equals(DOC_CHINESE) || value.equals("Chinese") || value.equals("中文") || value.equals(NginxBundle.message("settings.chinese"))) {
+        if (value.equals("Chinese") || value.equals("中文") || value.equals(NginxBundle.message("settings.chinese"))) {
             return DOC_CHINESE;
         }
         return value;
