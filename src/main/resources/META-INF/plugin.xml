@@ -48,6 +48,7 @@
         <applicationService
             serviceImplementation="com.nginxlens.settings.NginxSettings"/>
         <liveTemplateContext
+            contextId="NGINX"
             implementation="com.nginxlens.template.NginxLiveTemplateContext"/>
         <notificationGroup
             id="Nginx Lens"

@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 public final class NginxLiveTemplateContext extends TemplateContextType {
     public NginxLiveTemplateContext() {
-        super("NGINX", "Nginx");
+        super("Nginx");
     }
 
     @Override
