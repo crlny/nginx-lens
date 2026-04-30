@@ -23,8 +23,8 @@ dependencies {
 intellijPlatform {
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "261"
-            untilBuild = "261.*"
+            sinceBuild = "241"
+            untilBuild = "263.*"
         }
     }
 }
