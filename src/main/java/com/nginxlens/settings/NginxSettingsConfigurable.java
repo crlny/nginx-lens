@@ -1,0 +1,227 @@
+package com.nginxlens.settings;
+
+import com.intellij.openapi.options.Configurable;
+import com.intellij.ui.TitledSeparator;
+import com.intellij.ui.components.JBCheckBox;
+import com.intellij.ui.components.JBLabel;
+import com.intellij.ui.components.JBTextField;
+import com.nginxlens.NginxBundle;
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.Nullable;
+
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+
+public final class NginxSettingsConfigurable implements Configurable {
+    private JPanel panel;
+    private JBCheckBox syntaxInspectionEnabled;
+    private JComboBox<String> ruleLevel;
+    private JBTextField ignoredRules;
+    private JBTextField nginxExecutable;
+    private JBTextField mainConfigPath;
+    private JBTextField configRoot;
+    private JBTextField validationTimeoutSeconds;
+    private JBTextField indentSize;
+    private JBCheckBox useTabs;
+    private JBCheckBox completeCommonValues;
+    private JComboBox<String> documentationLanguage;
+    private static final String RULE_WEAK_WARNING = "Weak warning";
+    private static final String RULE_WARNING = "Warning";
+    private static final String RULE_ERROR = "Error";
+    private static final String DOC_AUTO = "auto";
+    private static final String DOC_ENGLISH = "English";
+    private static final String DOC_CHINESE = "Chinese";
+
+    @Override
+    public @Nls(capitalization = Nls.Capitalization.Title) String getDisplayName() {
+        return NginxBundle.message("settings.displayName");
+    }
+
+    @Override
+    public @Nullable JComponent createComponent() {
+        panel = new JPanel(new GridBagLayout());
+        syntaxInspectionEnabled = new JBCheckBox(NginxBundle.message("settings.syntaxInspectionEnabled"));
+        ruleLevel = new JComboBox<>(new String[]{
+            NginxBundle.message("settings.weakWarning"),
+            NginxBundle.message("settings.warning"),
+            NginxBundle.message("settings.error")
+        });
+        ignoredRules = new JBTextField();
+        nginxExecutable = new JBTextField();
+        mainConfigPath = new JBTextField();
+        configRoot = new JBTextField();
+        validationTimeoutSeconds = new JBTextField();
+        indentSize = new JBTextField();
+        useTabs = new JBCheckBox(NginxBundle.message("settings.useTabs"));
+        completeCommonValues = new JBCheckBox(NginxBundle.message("settings.completeCommonValues"));
+        documentationLanguage = new JComboBox<>(new String[]{
+            NginxBundle.message("settings.auto"),
+            NginxBundle.message("settings.english"),
+            NginxBundle.message("settings.chinese")
+        });
+
+        int row = 0;
+        addSection(row++, NginxBundle.message("settings.section.inspection"));
+        addFull(row++, syntaxInspectionEnabled);
+        add(row++, NginxBundle.message("settings.ruleLevel"), ruleLevel);
+        add(row++, NginxBundle.message("settings.ignoredInspectionRules"), ignoredRules);
+
+        addSection(row++, NginxBundle.message("settings.section.validation"));
+        add(row++, NginxBundle.message("settings.nginxExecutable"), nginxExecutable);
+        add(row++, NginxBundle.message("settings.mainConfigPath"), mainConfigPath);
+        add(row++, NginxBundle.message("settings.configRoot"), configRoot);
+        add(row++, NginxBundle.message("settings.validationTimeoutSeconds"), validationTimeoutSeconds);
+
+        addSection(row++, NginxBundle.message("settings.section.formatting"));
+        add(row++, NginxBundle.message("settings.indentSize"), indentSize);
+        addFull(row++, useTabs);
+        addFull(row++, completeCommonValues);
+
+        addSection(row++, NginxBundle.message("settings.section.documentation"));
+        add(row, NginxBundle.message("settings.documentationLanguage"), documentationLanguage);
+        reset();
+        return panel;
+    }
+
+    @Override
+    public boolean isModified() {
+        NginxSettings.StateData state = NginxSettings.getInstance().getState();
+        return state.syntaxInspectionEnabled != syntaxInspectionEnabled.isSelected()
+            || !state.ruleLevel.equals(toStoredRuleLevel(selected(ruleLevel)))
+            || !state.ignoredRules.equals(ignoredRules.getText())
+            || !state.nginxExecutable.equals(nginxExecutable.getText())
+            || !state.mainConfigPath.equals(mainConfigPath.getText())
+            || !state.configRoot.equals(configRoot.getText())
+            || state.validationTimeoutSeconds != parsePositiveInt(validationTimeoutSeconds, 15)
+            || state.indentSize != parseIndent()
+            || state.useTabs != useTabs.isSelected()
+            || state.completeCommonValues != completeCommonValues.isSelected()
+            || !state.documentationLanguage.equals(toStoredDocumentationLanguage(selected(documentationLanguage)));
+    }
+
+    @Override
+    public void apply() {
+        NginxSettings.StateData state = NginxSettings.getInstance().getState();
+        state.syntaxInspectionEnabled = syntaxInspectionEnabled.isSelected();
+        state.ruleLevel = toStoredRuleLevel(selected(ruleLevel));
+        state.ignoredRules = ignoredRules.getText();
+        state.nginxExecutable = nginxExecutable.getText();
+        state.mainConfigPath = mainConfigPath.getText();
+        state.configRoot = configRoot.getText();
+        state.validationTimeoutSeconds = parsePositiveInt(validationTimeoutSeconds, 15);
+        state.indentSize = parseIndent();
+        state.useTabs = useTabs.isSelected();
+        state.completeCommonValues = completeCommonValues.isSelected();
+        state.documentationLanguage = toStoredDocumentationLanguage(selected(documentationLanguage));
+    }
+
+    @Override
+    public void reset() {
+        NginxSettings.StateData state = NginxSettings.getInstance().getState();
+        syntaxInspectionEnabled.setSelected(state.syntaxInspectionEnabled);
+        ruleLevel.setSelectedItem(toDisplayRuleLevel(state.ruleLevel));
+        ignoredRules.setText(state.ignoredRules);
+        nginxExecutable.setText(state.nginxExecutable);
+        mainConfigPath.setText(state.mainConfigPath);
+        configRoot.setText(state.configRoot);
+        validationTimeoutSeconds.setText(Integer.toString(state.validationTimeoutSeconds));
+        indentSize.setText(Integer.toString(state.indentSize));
+        useTabs.setSelected(state.useTabs);
+        completeCommonValues.setSelected(state.completeCommonValues);
+        documentationLanguage.setSelectedItem(toDisplayDocumentationLanguage(state.documentationLanguage));
+    }
+
+    @Override
+    public void disposeUIResources() {
+        panel = null;
+    }
+
+    private void add(int row, String label, JComponent component) {
+        GridBagConstraints labelConstraints = constraints(0, row, 0);
+        panel.add(new JBLabel(label), labelConstraints);
+        GridBagConstraints fieldConstraints = constraints(1, row, 1);
+        panel.add(component, fieldConstraints);
+    }
+
+    private void addFull(int row, JComponent component) {
+        GridBagConstraints constraints = constraints(0, row, 1);
+        constraints.gridwidth = 2;
+        panel.add(component, constraints);
+    }
+
+    private void addSection(int row, String title) {
+        GridBagConstraints constraints = constraints(0, row, 1);
+        constraints.gridwidth = 2;
+        constraints.insets = new Insets(row == 0 ? 0 : 12, 4, 4, 4);
+        panel.add(new TitledSeparator(title), constraints);
+    }
+
+    private GridBagConstraints constraints(int x, int y, double weightx) {
+        GridBagConstraints constraints = new GridBagConstraints();
+        constraints.gridx = x;
+        constraints.gridy = y;
+        constraints.weightx = weightx;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.insets = new Insets(4, 4, 4, 4);
+        return constraints;
+    }
+
+    private int parseIndent() {
+        return parsePositiveInt(indentSize, 4);
+    }
+
+    private int parsePositiveInt(JBTextField field, int fallback) {
+        try {
+            return Math.max(1, Integer.parseInt(field.getText().trim()));
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private String selected(JComboBox<String> comboBox) {
+        Object item = comboBox.getSelectedItem();
+        return item == null ? "" : item.toString();
+    }
+
+    private String toStoredRuleLevel(String value) {
+        if (value.equals(NginxBundle.message("settings.weakWarning"))) return RULE_WEAK_WARNING;
+        if (value.equals(NginxBundle.message("settings.warning"))) return RULE_WARNING;
+        if (value.equals(NginxBundle.message("settings.error"))) return RULE_ERROR;
+        return value;
+    }
+
+    private String toDisplayRuleLevel(String value) {
+        return switch (value) {
+            case RULE_WEAK_WARNING -> NginxBundle.message("settings.weakWarning");
+            case RULE_WARNING -> NginxBundle.message("settings.warning");
+            case RULE_ERROR -> NginxBundle.message("settings.error");
+            default -> value;
+        };
+    }
+
+    private String toStoredDocumentationLanguage(String value) {
+        if (value.equals(DOC_AUTO) || value.equals("Auto") || value.equals("自动") || value.equals(NginxBundle.message("settings.auto"))) {
+            return DOC_AUTO;
+        }
+        if (value.equals(DOC_ENGLISH) || value.equals("English") || value.equals("英文") || value.equals(NginxBundle.message("settings.english"))) {
+            return DOC_ENGLISH;
+        }
+        if (value.equals(DOC_CHINESE) || value.equals("Chinese") || value.equals("中文") || value.equals(NginxBundle.message("settings.chinese"))) {
+            return DOC_CHINESE;
+        }
+        return value;
+    }
+
+    private String toDisplayDocumentationLanguage(String value) {
+        return switch (toStoredDocumentationLanguage(value)) {
+            case DOC_AUTO -> NginxBundle.message("settings.auto");
+            case DOC_ENGLISH -> NginxBundle.message("settings.english");
+            case DOC_CHINESE -> NginxBundle.message("settings.chinese");
+            default -> value;
+        };
+    }
+}

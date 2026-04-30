@@ -1,0 +1,102 @@
+<idea-plugin>
+    <id>com.agomuseum.nginxlens</id>
+    <name>Nginx Lens</name>
+    <vendor>CarlRenny</vendor>
+    <description><![CDATA[
+        Nginx Lens adds focused editor support for Nginx configuration files in JetBrains IDEs.
+        It provides syntax highlighting, inspections for common configuration mistakes, directive
+        and variable completion, hover documentation, formatting, reusable snippets, sample configs,
+        and configurable nginx -t validation.
+        The plugin supports both English and Chinese UI text for settings, diagnostics, actions,
+        and documentation.
+    ]]></description>
+    <resource-bundle>messages.NginxLensBundle</resource-bundle>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+            name="Nginx"
+            language="Nginx"
+            implementationClass="com.nginxlens.lang.NginxFileType"
+            fieldName="INSTANCE"
+            extensions="conf"
+            fileNames="nginx.conf"/>
+
+        <lang.parserDefinition
+            language="Nginx"
+            implementationClass="com.nginxlens.lang.NginxParserDefinition"/>
+        <lang.syntaxHighlighterFactory
+            language="Nginx"
+            implementationClass="com.nginxlens.highlight.NginxSyntaxHighlighterFactory"/>
+        <annotator
+            language="Nginx"
+            implementationClass="com.nginxlens.inspection.NginxAnnotator"/>
+        <completion.contributor
+            language="Nginx"
+            implementationClass="com.nginxlens.completion.NginxCompletionContributor"/>
+        <lang.documentationProvider
+            language="Nginx"
+            implementationClass="com.nginxlens.documentation.NginxDocumentationProvider"/>
+        <lang.formatter
+            language="Nginx"
+            implementationClass="com.nginxlens.format.NginxFormattingModelBuilder"/>
+        <applicationConfigurable
+            parentId="preferences.editor"
+            displayName="Nginx Lens"
+            instance="com.nginxlens.settings.NginxSettingsConfigurable"/>
+        <applicationService
+            serviceImplementation="com.nginxlens.settings.NginxSettings"/>
+        <liveTemplateContext
+            implementation="com.nginxlens.template.NginxLiveTemplateContext"/>
+        <notificationGroup
+            id="Nginx Lens"
+            displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <group id="NginxLens.Tools" text="Nginx Lens" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action
+                id="NginxLens.ValidateWithNginx"
+                class="com.nginxlens.actions.NginxValidateAction"
+                text="Validate with nginx -t"
+                description="Run nginx -t for the current Nginx configuration"/>
+            <action
+                id="NginxLens.FormatFile"
+                class="com.nginxlens.actions.NginxFormatAction"
+                text="Format Nginx File"
+                description="Format the current Nginx configuration file"/>
+            <action
+                id="NginxLens.InsertServerBlock"
+                class="com.nginxlens.actions.NginxInsertServerBlockAction"
+                text="Insert server block"
+                description="Insert a common Nginx server block"/>
+            <action
+                id="NginxLens.InsertLocationBlock"
+                class="com.nginxlens.actions.NginxInsertLocationBlockAction"
+                text="Insert location block"
+                description="Insert a common Nginx location block"/>
+            <action
+                id="NginxLens.InsertUpstreamBlock"
+                class="com.nginxlens.actions.NginxInsertUpstreamBlockAction"
+                text="Insert upstream block"
+                description="Insert a common Nginx upstream block"/>
+            <action
+                id="NginxLens.InsertProxyHeaders"
+                class="com.nginxlens.actions.NginxInsertProxyHeadersAction"
+                text="Insert proxy headers"
+                description="Insert common reverse proxy headers"/>
+        </group>
+        <group id="NginxLens.EditorPopup" text="Nginx Lens" popup="true">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <reference ref="NginxLens.FormatFile"/>
+            <reference ref="NginxLens.ValidateWithNginx"/>
+            <separator/>
+            <reference ref="NginxLens.InsertServerBlock"/>
+            <reference ref="NginxLens.InsertLocationBlock"/>
+            <reference ref="NginxLens.InsertUpstreamBlock"/>
+            <reference ref="NginxLens.InsertProxyHeaders"/>
+        </group>
+    </actions>
+</idea-plugin>

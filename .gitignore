@@ -1,0 +1,49 @@
+# Gradle
+.gradle/
+.gradle-local/
+build/
+out/
+
+# IntelliJ Platform Gradle Plugin caches and sandbox
+.intellijPlatform/
+
+# IDE project files
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Java and Kotlin build artifacts
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+replay_pid*
+
+# Plugin distribution artifacts
+*.zip
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local environment and secrets
+.env
+.env.*
+!/.env.example
+local.properties
+*.pem
+*.key
+*.p12
+*.jks
+
+# Marketplace publishing secrets
+gradle.properties.local
+publish.properties

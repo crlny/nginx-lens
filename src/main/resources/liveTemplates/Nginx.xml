@@ -1,0 +1,41 @@
+<templateSet group="Nginx">
+    <template name="ngserver" value="server {&#10;    listen 80;&#10;    server_name $DOMAIN$;&#10;&#10;    location / {&#10;        root $ROOT$;&#10;        index index.html index.htm;&#10;    }&#10;}" description="HTTP server block" toReformat="true" toShortenFQNames="true">
+        <variable name="DOMAIN" expression="" defaultValue="&quot;example.com&quot;" alwaysStopAt="true"/>
+        <variable name="ROOT" expression="" defaultValue="&quot;/var/www/html&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="NGINX" value="true"/>
+        </context>
+    </template>
+    <template name="ngssl" value="server {&#10;    listen 443 ssl http2;&#10;    server_name $DOMAIN$;&#10;&#10;    ssl_certificate $CERT$;&#10;    ssl_certificate_key $KEY$;&#10;&#10;    location / {&#10;        proxy_pass http://$UPSTREAM$;&#10;    }&#10;}" description="HTTPS reverse proxy server" toReformat="true" toShortenFQNames="true">
+        <variable name="DOMAIN" expression="" defaultValue="&quot;example.com&quot;" alwaysStopAt="true"/>
+        <variable name="CERT" expression="" defaultValue="&quot;/etc/nginx/ssl/fullchain.pem&quot;" alwaysStopAt="true"/>
+        <variable name="KEY" expression="" defaultValue="&quot;/etc/nginx/ssl/privkey.pem&quot;" alwaysStopAt="true"/>
+        <variable name="UPSTREAM" expression="" defaultValue="&quot;app&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="NGINX" value="true"/>
+        </context>
+    </template>
+    <template name="ngupstream" value="upstream $NAME$ {&#10;    server 127.0.0.1:8080 max_fails=3 fail_timeout=30s;&#10;    keepalive 32;&#10;}" description="Upstream load balancing block" toReformat="true" toShortenFQNames="true">
+        <variable name="NAME" expression="" defaultValue="&quot;backend&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="NGINX" value="true"/>
+        </context>
+    </template>
+    <template name="ngproxy" value="location / {&#10;    proxy_set_header Host $host;&#10;    proxy_set_header X-Real-IP $remote_addr;&#10;    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;&#10;    proxy_set_header X-Forwarded-Proto $scheme;&#10;    proxy_pass http://$UPSTREAM$;&#10;}" description="Reverse proxy location" toReformat="true" toShortenFQNames="true">
+        <variable name="UPSTREAM" expression="" defaultValue="&quot;backend&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="NGINX" value="true"/>
+        </context>
+    </template>
+    <template name="nggzip" value="gzip on;&#10;gzip_comp_level 5;&#10;gzip_min_length 1024;&#10;gzip_types text/plain text/css application/json application/javascript application/xml image/svg+xml;" description="Gzip configuration" toReformat="true" toShortenFQNames="true">
+        <context>
+            <option name="NGINX" value="true"/>
+        </context>
+    </template>
+    <template name="ngcors" value="add_header Access-Control-Allow-Origin $ORIGIN$ always;&#10;add_header Access-Control-Allow-Methods 'GET, POST, OPTIONS' always;&#10;add_header Access-Control-Allow-Headers 'Authorization, Content-Type' always;&#10;if ($request_method = OPTIONS) {&#10;    return 204;&#10;}" description="CORS headers" toReformat="true" toShortenFQNames="true">
+        <variable name="ORIGIN" expression="" defaultValue="&quot;https://example.com&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="NGINX" value="true"/>
+        </context>
+    </template>
+</templateSet>

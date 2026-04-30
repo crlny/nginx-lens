@@ -1,0 +1,186 @@
+package com.nginxlens.inspection;
+
+import com.intellij.lang.annotation.AnnotationHolder;
+import com.intellij.lang.annotation.Annotator;
+import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.nginxlens.NginxBundle;
+import com.nginxlens.catalog.NginxCatalog;
+import com.nginxlens.catalog.NginxDirective;
+import com.nginxlens.highlight.NginxSyntaxHighlighter;
+import com.nginxlens.lang.NginxLanguage;
+import com.nginxlens.model.NginxConfigParser;
+import com.nginxlens.model.NginxParseResult;
+import com.nginxlens.model.NginxStatement;
+import com.nginxlens.settings.NginxSettings;
+import org.jetbrains.annotations.NotNull;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+public final class NginxAnnotator implements Annotator {
+    @Override
+    public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
+        PsiFile file = element.getContainingFile();
+        if (file == null || file.getLanguage() != NginxLanguage.INSTANCE || element != file) {
+            return;
+        }
+
+        NginxParseResult parsed = NginxConfigParser.parse(file.getText());
+        for (NginxStatement statement : parsed.statements) {
+            TextAttributesKey key = NginxCatalog.isContext(statement.name)
+                ? NginxSyntaxHighlighter.CONTEXT
+                : NginxSyntaxHighlighter.DIRECTIVE;
+            if (NginxCatalog.directive(statement.name) != null) {
+                holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(statement.nameRange).textAttributes(key).create();
+            }
+        }
+
+        if (!NginxSettings.getInstance().getState().syntaxInspectionEnabled) {
+            return;
+        }
+
+        Set<String> ignored = parseIgnoredRules();
+        for (var range : parsed.unmatchedClosingBraces) {
+            if (!ignored.contains("braces")) {
+                holder.newAnnotation(HighlightSeverity.ERROR, diagnostic("inspection.unmatchedClosingBrace")).range(range).create();
+            }
+        }
+        for (NginxStatement block : parsed.unclosedBlocks) {
+            if (!ignored.contains("braces")) {
+                holder.newAnnotation(HighlightSeverity.ERROR, diagnostic("inspection.missingClosingBrace", block.name)).range(block.nameRange).create();
+            }
+        }
+
+        Map<String, NginxStatement> upstreams = new HashMap<>();
+        Set<String> referencedUpstreams = new HashSet<>();
+        Set<String> serverNames = new HashSet<>();
+        Set<String> listenPorts = new HashSet<>();
+
+        for (NginxStatement statement : parsed.statements) {
+            NginxDirective directive = NginxCatalog.directive(statement.name);
+            if (directive == null) {
+                if (!ignored.contains("unknown-directive")) {
+                    holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.unknownDirective", statement.name)).range(statement.nameRange).create();
+                }
+                continue;
+            }
+
+            validateStatement(holder, ignored, statement, directive);
+            collectDiagnostics(holder, ignored, statement, upstreams, referencedUpstreams, serverNames, listenPorts);
+        }
+
+        for (Map.Entry<String, NginxStatement> entry : upstreams.entrySet()) {
+            if (!referencedUpstreams.contains(entry.getKey()) && !ignored.contains("unused-upstream")) {
+                holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.unusedUpstream", entry.getKey())).range(entry.getValue().nameRange).create();
+            }
+        }
+    }
+
+    private void validateStatement(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, NginxDirective directive) {
+        if (directive.block() != statement.block && !ignored.contains("block-shape")) {
+            String message = directive.block()
+                ? diagnostic("inspection.requiresBlock", statement.name)
+                : diagnostic("inspection.requiresSemicolon", statement.name);
+            holder.newAnnotation(HighlightSeverity.ERROR, message).range(statement.nameRange).create();
+        }
+        if (!directive.block() && !statement.terminated && !ignored.contains("semicolon")) {
+            holder.newAnnotation(HighlightSeverity.ERROR, diagnostic("inspection.missingSemicolon")).range(statement.range).create();
+        }
+        if (!directive.acceptsArgCount(statement.arguments.size()) && !ignored.contains("argument-count")) {
+            holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.argumentCount", statement.name)).range(statement.nameRange).create();
+        }
+        if (!directive.contexts().contains("any") && !directive.contexts().contains(statement.contextName()) && !ignored.contains("context")) {
+            holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.invalidContext", statement.name, statement.contextName())).range(statement.nameRange).create();
+        }
+        if (isBooleanDirective(statement.name) && !statement.arguments.isEmpty() && !Set.of("on", "off").contains(statement.arguments.get(0)) && !ignored.contains("argument-type")) {
+            holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.booleanValue")).range(statement.range).create();
+        }
+        if (statement.name.equals("include") && !statement.arguments.isEmpty() && !hasWildcard(statement.arguments.get(0)) && !ignored.contains("include-exists")) {
+            Path include = Path.of(stripQuotes(statement.arguments.get(0)));
+            if (!include.isAbsolute()) {
+                String root = NginxSettings.getInstance().getState().configRoot;
+                if (!root.isBlank()) {
+                    include = Path.of(root).resolve(include);
+                }
+            }
+            if (include.isAbsolute() && !Files.exists(include)) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.includeMissing")).range(statement.range).create();
+            }
+        }
+    }
+
+    private void collectDiagnostics(AnnotationHolder holder, Set<String> ignored, NginxStatement statement, Map<String, NginxStatement> upstreams, Set<String> referencedUpstreams, Set<String> serverNames, Set<String> listenPorts) {
+        if (statement.name.equals("upstream") && !statement.arguments.isEmpty()) {
+            upstreams.put(statement.arguments.get(0), statement);
+            if (statement.children.stream().noneMatch(child -> child.name.equals("server")) && !ignored.contains("empty-upstream")) {
+                holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.emptyUpstream")).range(statement.nameRange).create();
+            }
+        }
+        if (statement.name.equals("proxy_pass") && !statement.arguments.isEmpty()) {
+            String target = statement.arguments.get(0).replace("http://", "").replace("https://", "");
+            int slash = target.indexOf('/');
+            if (slash >= 0) target = target.substring(0, slash);
+            if (!target.contains(".") && !target.contains(":") && !target.startsWith("$")) {
+                referencedUpstreams.add(target);
+            }
+        }
+        if (statement.name.equals("server_name")) {
+            for (String name : statement.arguments) {
+                if (!serverNames.add(name) && !ignored.contains("duplicate-server-name")) {
+                    holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.duplicateServerName", name)).range(statement.range).create();
+                }
+            }
+        }
+        if (statement.name.equals("listen") && !statement.arguments.isEmpty()) {
+            String port = statement.arguments.get(0);
+            if (!listenPorts.add(port) && !ignored.contains("duplicate-listen")) {
+                holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.duplicateListen", port)).range(statement.range).create();
+            }
+        }
+        if (statement.name.equals("ssl_protocols") && statement.arguments.stream().anyMatch(arg -> arg.equals("SSLv3") || arg.equals("TLSv1") || arg.equals("TLSv1.1")) && !ignored.contains("weak-tls")) {
+            holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.weakTls")).range(statement.range).create();
+        }
+        if (statement.name.equals("server_tokens") && statement.arguments.contains("on") && !ignored.contains("server-tokens")) {
+            holder.newAnnotation(HighlightSeverity.WEAK_WARNING, diagnostic("inspection.serverTokens")).range(statement.range).create();
+        }
+        if (statement.name.equals("autoindex") && statement.arguments.contains("on") && !ignored.contains("autoindex")) {
+            holder.newAnnotation(HighlightSeverity.WARNING, diagnostic("inspection.autoindex")).range(statement.range).create();
+        }
+    }
+
+    private String diagnostic(String messageKey, Object... params) {
+        return NginxBundle.message("inspection.sourcePrefix", NginxBundle.message(messageKey, params));
+    }
+
+    private Set<String> parseIgnoredRules() {
+        Set<String> ignored = new HashSet<>();
+        for (String rule : NginxSettings.getInstance().getState().ignoredRules.split(",")) {
+            if (!rule.isBlank()) {
+                ignored.add(rule.trim());
+            }
+        }
+        return ignored;
+    }
+
+    private boolean isBooleanDirective(String name) {
+        return Set.of("gzip", "sendfile", "tcp_nopush", "tcp_nodelay", "autoindex", "server_tokens", "proxy_buffering").contains(name);
+    }
+
+    private boolean hasWildcard(String text) {
+        return text.contains("*") || text.contains("?") || text.contains("$");
+    }
+
+    private String stripQuotes(String text) {
+        if ((text.startsWith("\"") && text.endsWith("\"")) || (text.startsWith("'") && text.endsWith("'"))) {
+            return text.substring(1, text.length() - 1);
+        }
+        return text;
+    }
+}
