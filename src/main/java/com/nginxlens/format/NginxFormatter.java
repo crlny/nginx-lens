@@ -9,7 +9,6 @@ import com.intellij.psi.tree.IElementType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 
 public final class NginxFormatter {
     private NginxFormatter() {
@@ -17,7 +16,7 @@ public final class NginxFormatter {
 
     public static String format(String text) {
         NginxSettings.StateData settings = NginxSettings.getInstance().getState();
-        String indentUnit = settings.useTabs ? "\t" : " ".repeat(Math.max(1, settings.indentSize));
+        String indentUnit = settings.useTabs ? "\t" : repeat(" ", Math.max(1, settings.indentSize));
         StringBuilder out = new StringBuilder();
         StringBuilder line = new StringBuilder();
         int indent = 0;
@@ -41,7 +40,7 @@ public final class NginxFormatter {
                     flushLine(out, line, indent, indentUnit);
                 } else {
                     flushLine(out, line, indent, indentUnit);
-                    out.repeat(indentUnit, Math.max(0, indent)).append(token.trim()).append('\n');
+                    appendIndent(out, indentUnit, indent).append(token.trim()).append('\n');
                 }
                 lexer.advance();
                 continue;
@@ -49,14 +48,14 @@ public final class NginxFormatter {
             if (type == NginxTypes.RBRACE) {
                 flushLine(out, line, indent, indentUnit);
                 indent = Math.max(0, indent - 1);
-                out.repeat(indentUnit, indent).append('}').append('\n');
+                appendIndent(out, indentUnit, indent).append('}').append('\n');
                 lexer.advance();
                 continue;
             }
             if (type == NginxTypes.LBRACE) {
                 if (settings.braceOnNewLine) {
                     flushLine(out, line, indent, indentUnit);
-                    out.repeat(indentUnit, Math.max(0, indent)).append('{').append('\n');
+                    appendIndent(out, indentUnit, indent).append('{').append('\n');
                 } else {
                     appendToken(line, "{");
                     flushLine(out, line, indent, indentUnit);
@@ -95,9 +94,22 @@ public final class NginxFormatter {
     private static void flushLine(StringBuilder out, StringBuilder line, int indent, String indentUnit) {
         String trimmed = line.toString().trim();
         if (!trimmed.isEmpty()) {
-            out.repeat(Objects.requireNonNull(indentUnit), Math.max(0, indent)).append(trimmed).append('\n');
+            appendIndent(out, indentUnit, indent).append(trimmed).append('\n');
             line.setLength(0);
         }
+    }
+
+    private static StringBuilder appendIndent(StringBuilder out, String indentUnit, int indent) {
+        for (int i = 0; i < Math.max(0, indent); i++) {
+            out.append(indentUnit);
+        }
+        return out;
+    }
+
+    private static String repeat(String value, int count) {
+        StringBuilder builder = new StringBuilder(value.length() * Math.max(0, count));
+        builder.append(value.repeat(Math.max(0, count)));
+        return builder.toString();
     }
 
     private static String compressBlankLines(String text) {

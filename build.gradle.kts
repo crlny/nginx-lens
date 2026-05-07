@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.agomuseum.nginxlens"
-version = "0.8.0"
+version = "0.8.1"
 
 java {
     toolchain {
@@ -23,7 +23,7 @@ dependencies {
 intellijPlatform {
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "241"
+            sinceBuild = "242"
             untilBuild = "263.*"
         }
     }
